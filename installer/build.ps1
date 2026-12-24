@@ -19,7 +19,7 @@ if (!$LocalData) {
     New-Item -ItemType Directory $portable | Out-Null
     foreach ($app in 'Desk','Editor') { Copy-Item "$stage\$app\*" $portable -Recurse -Force }
     foreach ($ext in 'zip','tar.gz') {
-        tar.exe -acf "$output\RailwayAtlas-Portable-x64.$ext" -C $stage RailwayAtlas
+        python -c "import shutil,sys; shutil.make_archive(sys.argv[1], sys.argv[2], sys.argv[3], 'RailwayAtlas')" "$output\RailwayAtlas-Portable-x64" $(if ($ext -eq 'zip') {'zip'} else {'gztar'}) $stage
         if ($LASTEXITCODE) { throw "Archive failed: $ext" }
     }
 }

@@ -33,7 +33,7 @@ jobs:
         run: |
           foreach ($ext in 'zip','tar.gz') {
             $dir = New-Item -Type Directory "$env:RUNNER_TEMP/test-$ext"
-            tar.exe -xf "publish/release/RailwayAtlas-Portable-x64.$ext" -C $dir
+            python -c "import shutil,sys; shutil.unpack_archive(sys.argv[1],sys.argv[2])" "publish/release/RailwayAtlas-Portable-x64.$ext" $dir.FullName
             if ($LASTEXITCODE) { throw 'Extraction failed' }
             $files = Get-ChildItem $dir -Recurse -File
             if (($files | Where-Object Extension -eq '.db').Name -join ',' -ne 'bay-night.db') { throw 'Unexpected database' }
@@ -57,4 +57,5 @@ jobs:
           $files = Get-ChildItem publish/release/Railway* -File
           if ($files.Count -ne 4) { throw 'Unexpected package count' }
           $files | ForEach-Object { (Get-FileHash $_).Hash.ToLower() + '  ' + $_.Name } | Set-Content publish/release/SHA256SUMS.txt -Encoding ascii
-          gh release upload $env:TAG ./publish/release/* --clobber
+          $paths = (Get-ChildItem publish/release -File).FullName
+          gh release upload $env:TAG @paths --clobber
