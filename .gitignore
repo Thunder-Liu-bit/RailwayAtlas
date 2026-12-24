@@ -1,0 +1,27 @@
+# Local databases, upstream source material, logs and work in progress
+/data/
+/scratch/
+/publish/
+/artifacts/
+/tools/
+**/data/
+**/workspace/
+**/backups/
+**/cache/
+*.db*
+*.sqlite*
+*.log
+*.tmp
+*.zip
+*.settings.json
+.env*
+*.pfx
+*.key
+*.user
+.vs/
+.idea/
+bin/
+obj/
+/RailwayDesk/railway.ico
+/*项目计划书.md
+/*阶段成果小结.md
