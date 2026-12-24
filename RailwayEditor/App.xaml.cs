@@ -8,6 +8,22 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if(e.Args is ["--export-example"]) {
+            ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            try {
+                var temporary=Directory.CreateTempSubdirectory("RailwayAtlas-example-");
+                try {
+                    Store.Root=temporary.FullName;
+                    using var sample=Workshop.Create();
+                    Exchange.LoadExample(sample.Db);
+                    Store.RequireValid(sample.Db);
+                    var data=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,"data"));
+                    File.Copy(sample.FileName,Path.Combine(data.FullName,"bay-night.db"));
+                } finally { temporary.Delete(true); }
+                Shutdown(0);
+            } catch(Exception ex) { Console.Error.WriteLine(ex); Shutdown(1); }
+            return;
+        }
         if(e.Args is ["--test",var log]) {
             ShutdownMode=ShutdownMode.OnExplicitShutdown;
             try {

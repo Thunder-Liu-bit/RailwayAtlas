@@ -8,7 +8,19 @@ RailwayAtlas 是一套 Windows 桌面工具。用 **RailwayDesk** 查站、查�
 
 > 本仓库提供源码和原创架空示例，**不附全国铁路数据库**。查询结果仅表示所选数据包中的计划停站，不代表实际开行、上下客许可或可购票情况。本项目与铁路运营方无隶属关系。
 
-## 快速开始
+## 下载 Windows x64 版
+
+**[前往最新 Release 下载 →](https://github.com/Thunder-Liu-bit/RailwayAtlas/releases/latest)**
+
+| 选择 | 适合谁 |
+|---|---|
+| **Desk 安装包（推荐）** | 默认同时安装 Editor；只想查询时可取消勾选 |
+| Editor 独立安装包 | 只需编辑器，不安装 Desk；联动预览需要另装 Desk |
+| 免安装版 `.zip` / `.tar.gz` | 两种格式都包含 Desk 和 Editor，选一个解压到可写目录即可 |
+
+发行版自带 .NET 运行环境和虚构的“海湾夜行线”。打开 Desk 查询 `V8` 即可体验。下面的编译步骤仅供开发者使用。
+
+## 从源码构建
 
 在 Windows 上安装 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)，在 PowerShell 中运行：
 
