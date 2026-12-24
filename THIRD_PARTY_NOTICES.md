@@ -9,7 +9,9 @@ RailwayAtlas 是独立开发的项目，与下列上游项目及铁路运营方�
 - 使用方式：项目开发中使用过该数据进行时刻整理和导入验证。编辑器适配这一来源的 ZIP，可按始发日期筛选、映射站码、整理跨日时刻和分段车次、去除相同记录、转换为 SQLite，并支持导出 CSV。转换结果不是上游原始文件。
 - 按[上游说明](https://github.com/wensimehrp/chinese-railway-gtfs#readme)，运行数据通过 [RailGo-Parser](https://github.com/RailGoApps/Railgo-Parser) 获取，车站坐标来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。本站点编辑格式不含经纬度列。若另外再分发 OSM 数据，请遵循其适用的 ODbL 及署名要求。
 
-**v0.1.1 发行版内置快照**：取自 wensimehrp (Jeremy Gao) 发布的 [gtfs-20261223-080106](https://github.com/wensimehrp/chinese-railway-gtfs/releases/tag/gtfs-20261223-080106) 中的 `output_gtfs.zip`，按 2026-12-24 始发日期筛选，提取站名和可用拼音，按上述方式整理并转换为 SQLite。该数据依 CC BY 4.0 分发，不含坐标、本地多源数据库或推测的省市归属。非上游原版，不保证时刻准确、完整或适于实际出行。“海湾夜行线”为本项目虚构示例。
+**v0.1.2 两份运行图**：车次、停站、时刻和车次号仅取自 wensimehrp (Jeremy Gao) 发布的 [gtfs-20261223-080106](https://github.com/wensimehrp/chinese-railway-gtfs/releases/tag/gtfs-20261223-080106) 中的 `output_gtfs.zip`，按 2026-12-24 和 2026-12-28 两个始发日期分别筛选、规范站码、处理跨日、去重并转为 SQLite。未提供逐站换号表时保留线路全号。上述 GTFS 数据依 CC BY 4.0 分发。非上游原版，不保证时刻准确、完整或适于实际出行。
+
+**车站与区划**：RailwayAtlas 单独维护站名、电报码、拼音及地级归属，参考铁路站名目录、上述 GTFS 站点、[DataV GeoAtlas](https://datav.aliyun.com/portal/school/atlas/area_selector)、[行政区划代码](https://github.com/modood/Administrative-divisions-of-China)和 [listenzcc 车站地址资料](https://github.com/listenzcc/China-rail-way-stations-data) 进行位置匹配与人工订正。不包含地图、边界或站点坐标。12306 样本仅用于抽查，不合入车次数据。“海湾夜行线”为本项目虚构示例。
 
 ### 分享转换结果时
 

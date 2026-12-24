@@ -39,7 +39,11 @@ jobs:
             python -c "import shutil,sys; shutil.unpack_archive(sys.argv[1],sys.argv[2])" "publish/release/RailwayAtlas-Portable-x64.$ext" $dir.FullName
             if ($LASTEXITCODE) { throw 'Extraction failed' }
             $files = Get-ChildItem $dir -Recurse -File
-            if ((($files | Where-Object Extension -eq '.db').Name | Sort-Object) -join ',' -ne '20261224-gtfs.db,bay-night.db') { throw 'Unexpected database' }
+            $latest = Import-PowerShellDataFile ./installer/latest.psd1
+            if ((($files | Where-Object Extension -eq '.db').Name | Sort-Object) -join ',' -ne "RailwayData-20261224.db,RailwayData-$($latest.Date).db") { throw 'Unexpected database' }
+            foreach ($db in ($files | Where-Object Extension -eq '.db')) {
+              if ((Get-FileHash $db).Hash -ne (Get-FileHash "publish/release/$($db.Name)").Hash) { throw 'Database mismatch' }
+            }
             $hashes = $files | ForEach-Object { $_.FullName.Substring($dir.FullName.Length) + (Get-FileHash $_.FullName).Hash }
             if ($ext -eq 'zip') { $reference = $hashes } elseif (Compare-Object $reference $hashes) { throw 'Portable content differs' }
           }
@@ -62,7 +66,7 @@ jobs:
           $draft = Invoke-RestMethod "$api/$env:DRAFT_ID" -Headers $headers
           if (!$draft.draft -or $draft.tag_name -ne $env:TAG -or $draft.target_commitish -ne $env:SOURCE -or (git rev-parse HEAD) -ne $env:SOURCE) { throw 'Not the expected draft' }
           $files = Get-ChildItem publish/release/Railway* -File
-          if ($files.Count -ne 4) { throw 'Unexpected package count' }
+          if ($files.Count -ne 6) { throw 'Unexpected package count' }
           $files | ForEach-Object { (Get-FileHash $_).Hash.ToLower() + '  ' + $_.Name } | Set-Content publish/release/SHA256SUMS.txt -Encoding ascii
           foreach ($file in Get-ChildItem publish/release -File) {
             $previous = $draft.assets | Where-Object name -eq $file.Name

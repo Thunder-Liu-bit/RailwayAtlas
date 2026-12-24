@@ -134,36 +134,33 @@ internal static partial class Exchange
             add.Add(code,name,pinyin.GetValueOrDefault(code,""),UnknownRegion);
         }
     }
-    // Optional private catalog: only enrich exact code + name matches. Never copy its trips.
-    static void EnrichGeography(SqliteConnection db,string path)
+    sealed record Registry(Dictionary<string,string[]> regions,string[][] stations);
+    static void EnrichGeography(SqliteConnection db,SqliteTransaction tx,bool complete)
     {
-        if(!File.Exists(path))return;
-        using var source=Store.Open(path); Store.CheckFile(source);
-        using var tx=db.BeginTransaction();
+        using var stream=typeof(Exchange).Assembly.GetManifestResourceStream("RailwayAtlas.registry.json")!;
+        var source=JsonSerializer.Deserialize<Registry>(stream)!;
         using var region=new Writer(db,tx,"insert or ignore into admin_province values($0)",1);
         using var city=new Writer(db,tx,"insert or ignore into admin_city values($0,$1)",2);
-        using var update=new Writer(db,tx,"update station set py=$2,short=$3,province=$4,city=$5 where code=$0 and name=$1",6);
-        foreach(var row in Query(source,"select province,city from admin_city")){region.Add(row[0]);city.Add(row[0],row[1]);}
-        foreach(var row in Query(source,"select code,name,py,short,province,city from station")) {
-            if(row[4]=="境外" && row[5]=="老挝") {
-                row[4]="老挝（境外）";region.Add(row[4]);city.Add(row[4],row[5]);
-            }
-            update.Add(row);
+        using var update=new Writer(db,tx,complete ?
+            "insert into station(code,name,py,short,province,city) values($0,$1,$2,$3,$4,$5) on conflict(code) do update set py=coalesce(nullif($2,''),station.py),short=$3,province=$4,city=$5 where station.name=$1" :
+            "update station set py=coalesce(nullif($2,''),py),short=$3,province=$4,city=$5 where code=$0 and name=$1",6);
+        foreach(var (province,cities) in source.regions) {
+            region.Add(province);foreach(var name in cities)city.Add(province,name);
         }
-        Run(db,"delete from admin_city where province='未提供区划' and not exists(select 1 from station where province='未提供区划');delete from admin_province where province='未提供区划' and not exists(select 1 from admin_city where province='未提供区划');update meta set description=description||' 已使用本地资料补充区划和拼音，分享前需另核对其许可。'");
-        Store.RequireValid(db); tx.Commit();
+        foreach(var row in source.stations)update.Add(row);
+        Run(db,"delete from admin_city where province='未提供区划' and not exists(select 1 from station where province='未提供区划');delete from admin_province where province='未提供区划' and not exists(select 1 from admin_city where province='未提供区划');update meta set description=description||' RailwayAtlas 站表补充拼音与行政区划。'");
     }
-    internal static void BuildSnapshot(SqliteConnection db,string zip)
+    internal static void BuildSnapshot(SqliteConnection db,string zip,string date,string tag,string digest)
     {
         using var stream=File.OpenRead(zip);
-        if(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream))!="F2D6A6D8CC21B6F8BE412E4CD26D64F66D0386EA91B7F8B2409D354E170C171A")throw new InvalidDataException("上游快照校验失败");
+        if(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream))!=digest.ToUpperInvariant())throw new InvalidDataException("上游快照校验失败");
         stream.Position=0;
         using var archive=new ZipArchive(stream,ZipArchiveMode.Read);
-        const string date="20261224";
-        if(ConvertFeed(db,archive,Calendar(archive)[date],date,"GitHub gtfs-20261223-080106")!=10325 || Store.Value(db,"select count(*) from stop")!="98119")
+        var count=ConvertFeed(db,archive,Calendar(archive)[date],date,"GitHub "+tag,true);
+        if(count==0 || Store.Value(db,"select count(*) from station where province='未提供区划'")!="0")
             throw new InvalidDataException("内置运行图与预期不符");
     }
-    static int ConvertFeed(SqliteConnection db,ZipArchive archive,HashSet<string> active,string date,string origin)
+    static int ConvertFeed(SqliteConnection db,ZipArchive archive,HashSet<string> active,string date,string origin,bool complete=false)
     {
         if(Store.Value(db,"select count(*) from trip")!="0" || Store.Value(db,"select count(*) from stop")!="0")
             throw new InvalidOperationException("仅允许将 GTFS 转入独立的空车次工作副本。");
@@ -194,7 +191,8 @@ internal static partial class Exchange
         using var meta=new Writer(db,tx,"update meta set title=$0,author=$1,version=$2,description=$3,date=$4",5);
         var github=origin.StartsWith("GitHub ");
         string credit=github ? $"中国铁路时刻表 GTFS · {Repo} · https://github.com/{Repo}/releases · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · 已按日期筛选、映射站码、处理跨日与换号、去重并转为 SQLite。非上游原版。许可及免责：https://github.com/{Repo}/blob/main/LICENSE" : "本地 ZIP 转换；分享前请补充数据来源、许可和改动说明。";
-        meta.Add("中国铁路 GTFS · "+date,github?"wensimehrp (Jeremy Gao)":"本地导入",origin,credit+" 站名和可用拼音来自 GTFS，不含坐标。",date);
+        meta.Add("中国铁路 GTFS · "+date,github?"wensimehrp (Jeremy Gao)":"本地导入",origin,credit+" 不含坐标。",date);
+        EnrichGeography(db,tx,complete);
         using var trip=new Writer(db,tx,"insert into trip(id,numbers,kind) values($0,$1,$2)",3);
         using var stop=new Writer(db,tx,"insert into stop(id,seq,code,arr,dep,number) values($0,$1,$2,$3,$4,$5)",6);
         var byNumber=new Dictionary<string,List<Call[]>>(); var used=new HashSet<string>();
@@ -251,8 +249,6 @@ internal static partial class Exchange
             string date=dates[pick];
             if(AlreadyDownloaded(date,origin) && !Confirm($"已存在同版本、同日的运行图：{origin} · {date}。\n仍要创建独立副本吗？原有数据包不会被覆盖。"))return false;
             var count=await Task.Run(()=>ConvertFeed(db,archive,calendar[date],date,origin));
-            try { await Task.Run(()=>EnrichGeography(db,Path.Combine(Store.Root,"data","20261228.db"))); }
-            catch(Exception ex) {MessageBox.Show("可选区划资料不可用，已保留 GTFS 原始站表："+ex.Message);}
             return Confirm($"转换并校验完成：{date}，共 {count:N0} 趟。\n是否添加为独立数据包？不会覆盖或切换当前存档。");
         }
     }

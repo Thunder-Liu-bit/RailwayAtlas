@@ -51,9 +51,8 @@ public partial class MainWindow : Window
                 if(File.Exists(Path.Combine(Folder,"20261224.db")) && File.Exists(Path.Combine(Folder,"20261228.db"))){
                     LoadPack(Path.Combine(Folder,"20261224.db")); Test(); File.WriteAllText(log,"OK");
                 }else{
-                    if(File.Exists(Path.Combine(Folder,"20261224-gtfs.db"))){
-                        LoadStartup(Packages);
-                        if(trips.Count!=10325 || stations.Count!=3320 || stations["BJP"].Name!="北京")throw new InvalidDataException("内置 GTFS 启动验证失败");
+                    if(Directory.Exists(Folder))foreach(var snapshot in Directory.GetFiles(Folder,"RailwayData-*.db")){
+                        if(!LoadPack(snapshot) || trips.Count==0 || stations.Count<3320 || stations["BJP"].Name!="北京" || stations["ECW"].City!="凉山彝族自治州" || stations["SCT"].City!="丹东市")throw new InvalidDataException("内置 GTFS 启动验证失败");
                         ShowStation(stations["BJP"]);
                         if(StationGrid.Items.Count==0)throw new InvalidDataException("北京站查询无结果");
                     }
@@ -69,7 +68,7 @@ public partial class MainWindow : Window
     void LoadStartup(Library library){
         string? last=null;string problem="";
         try{last=library.Remembered();}catch{problem="上次设置无法读取";}
-        var files=library.Files().Select(p=>p.FileName).ToList();
+        var files=library.Files().Select(p=>p.FileName).OrderByDescending(path=>Path.GetDirectoryName(path)==library.Data && Path.GetFileName(path).StartsWith("RailwayData-",StringComparison.OrdinalIgnoreCase)).ToList();
         var chosen=files.Find(p=>p.Equals(last,StringComparison.OrdinalIgnoreCase));
         if(chosen!=null && LoadPack(chosen))return;
         if(last!=null)problem=chosen==null?"上次启用的数据包已移走或删除":"上次启用的数据包无法读取";

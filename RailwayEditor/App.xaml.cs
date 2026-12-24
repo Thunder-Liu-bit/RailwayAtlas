@@ -8,19 +8,19 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if(e.Args is ["--export-example"] or ["--build-snapshot",_]) {
+        if(e.Args is ["--export-example"] or ["--build-snapshot",_,_,_,_]) {
             ShutdownMode=ShutdownMode.OnExplicitShutdown;
             try {
                 var temporary=Directory.CreateTempSubdirectory("RailwayAtlas-example-");
                 try {
                     Store.Root=temporary.FullName;
                     using var sample=Workshop.Create();
-                    bool real=e.Args.Length==2;
-                    if(real)Exchange.BuildSnapshot(sample.Db,e.Args[1]);
+                    bool real=e.Args.Length==5;
+                    if(real)Exchange.BuildSnapshot(sample.Db,e.Args[1],e.Args[2],e.Args[3],e.Args[4]);
                     else Exchange.LoadExample(sample.Db);
                     Store.RequireValid(sample.Db);
                     var data=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,"data"));
-                    Store.Snapshot(sample.Db,Path.Combine(data.FullName,real?"20261224-gtfs.db":"bay-night.db"),true);
+                    Store.Snapshot(sample.Db,Path.Combine(data.FullName,real?$"RailwayData-{e.Args[2]}.db":"bay-night.db"),true);
                 } finally { temporary.Delete(true); }
                 Shutdown(0);
             } catch(Exception ex) { Console.Error.WriteLine(ex); Shutdown(1); }

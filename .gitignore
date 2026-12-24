@@ -9,6 +9,7 @@
 **/backups/
 **/cache/
 *.db*
+!/installer/archive-20261224.db.gz
 *.sqlite*
 *.log
 *.tmp

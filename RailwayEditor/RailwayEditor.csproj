@@ -12,7 +12,7 @@
     <Content Include="CSV示例/*.csv" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../README.md" Link="使用说明.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../LICENSE;../THIRD_PARTY_NOTICES.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="../data/*.db" Link="data/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="registry.json" LogicalName="RailwayAtlas.registry.json" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.8" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
   </ItemGroup>
