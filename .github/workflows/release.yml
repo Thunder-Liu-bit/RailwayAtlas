@@ -39,7 +39,7 @@ jobs:
             python -c "import shutil,sys; shutil.unpack_archive(sys.argv[1],sys.argv[2])" "publish/release/RailwayAtlas-Portable-x64.$ext" $dir.FullName
             if ($LASTEXITCODE) { throw 'Extraction failed' }
             $files = Get-ChildItem $dir -Recurse -File
-            if (($files | Where-Object Extension -eq '.db').Name -join ',' -ne 'bay-night.db') { throw 'Unexpected database' }
+            if ((($files | Where-Object Extension -eq '.db').Name | Sort-Object) -join ',' -ne '20261224-gtfs.db,bay-night.db') { throw 'Unexpected database' }
             $hashes = $files | ForEach-Object { $_.FullName.Substring($dir.FullName.Length) + (Get-FileHash $_.FullName).Hash }
             if ($ext -eq 'zip') { $reference = $hashes } elseif (Compare-Object $reference $hashes) { throw 'Portable content differs' }
           }

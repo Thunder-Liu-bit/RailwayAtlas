@@ -6,14 +6,14 @@ RailwayAtlas 是一套 Windows 桌面工具。用 **RailwayDesk** 查站、查�
 
 `Windows x64` · `.NET 10 / WPF` · `SQLite` · [MIT 源码许可](LICENSE) · [第三方数据与署名](THIRD_PARTY_NOTICES.md)
 
-> 本仓库提供源码和原创架空示例，**不附全国铁路数据库**。查询结果仅表示所选数据包中的计划停站，不代表实际开行、上下客许可或可购票情况。本项目与铁路运营方无隶属关系。
+> 查询结果仅表示所选数据包对应日期的计划停站，不代表实时开行、上下客许可或可购票情况。本项目与铁路运营方无隶属关系。
 
 ## 下载 Windows x64 版
 
 > [!IMPORTANT]
-> **初次使用想查真实车次？** 发行版仅附虚构的“海湾夜行线”。建议保留勾选 **Editor**，通过 [GitHub 上的中国铁路 GTFS 项目](https://github.com/wensimehrp/chinese-railway-gtfs/releases) 获取车次数据。
+> **首次使用无需下载数据。** v0.1.1 安装包和免安装版均内置 2026-12-24 始发的中国铁路时刻快照（10,325 趟、3,320 座车站），打开 Desk 即可离线查“北京”。升级时保留原选择；若仍显示示例，请在「数据包管理」启用「中国铁路 GTFS · 20261224」。
 >
-> **转换前需另备基础站表 `data/20261228.db`，发行版未附带。** 已有站表时，在 Editor 选择 **GitHub / 本地 GTFS → 检查 GitHub 发布版本**，选好版本和始发日期，转换后添加为独立数据包，再到 Desk 的 **数据包管理** 中刷新并启用。没有站表时，可直接导入已转换的 `.db` 运行图，或查询 `V8` 体验示例。
+> **想换日期或更新车次？** 建议保留安装 Editor。选择 **GitHub / 本地 GTFS → 检查 GitHub 发布版本**，选好版本和始发日期，转换后添加为独立数据包，再到 Desk 的 **数据包管理** 中刷新并启用。也可以从[上游发布页](https://github.com/wensimehrp/chinese-railway-gtfs/releases) 下载 `output_gtfs.zip` 离线导入。无需另备站表。
 
 **[前往最新 Release 下载 →](https://github.com/Thunder-Liu-bit/RailwayAtlas/releases/latest)**
 
@@ -23,7 +23,7 @@ RailwayAtlas 是一套 Windows 桌面工具。用 **RailwayDesk** 查站、查�
 | Editor 独立安装包 | 只需编辑器，不安装 Desk；联动预览需要另装 Desk |
 | 免安装版 `.zip` / `.tar.gz` | 两种格式都包含 Desk 和 Editor，选一个解压到可写目录即可 |
 
-发行版自带 .NET 运行环境和虚构的“海湾夜行线”。打开 Desk 查询 `V8` 即可体验。下面的编译步骤仅供开发者使用。
+发行版自带 .NET 运行环境。要体验虚构线路，请切换到“海湾夜行线”再查询 `V8`。GitHub 自动生成的源码压缩包不含运行图数据库。
 
 ## 从源码构建
 
@@ -93,9 +93,9 @@ dotnet publish RailwayEditor/RailwayEditor.csproj -c Release -r win-x64 --self-c
 
 编辑器适配 [wensimehrp/chinese-railway-gtfs · 中国铁路时刻表 GTFS](https://github.com/wensimehrp/chinese-railway-gtfs) 的发布格式，需要 `calendar_dates.txt`。感谢上游维护者提供数据。上游 GTFS 采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，**不是 MIT**。项目开发时对数据做过按日期筛选、站码映射、跨日和分段车次整理、去重及 SQLite 转换。详见[第三方声明与可复制的署名模板](THIRD_PARTY_NOTICES.md)。
 
-**当前限制**：本地 ZIP 转换和 GitHub 下载入口都需要程序旁的 `data/20261228.db` 提供已核验的基础车站与行政区划。这是本地多源包，未随仓库分发。仅下载上游 ZIP 不能替代该基础包；不具备基础资料时，请先用 CSV 或自行创建世界。查询和普通编辑不需要此文件。
+自 v0.1.1 起，直接从 `stops.txt` 建站并读取 `translations.txt` 中可用的拼音。上游未提供省市与简拼，缺少区划的站点显示为“未提供区划”，可按站名、电报码或已有拼音查询。若本地原有 `data/20261228.db`，转换时可按站码与站名同时匹配补充区划和拼音；缺少该文件也能正常转换。
 
-具备基础包后，可手动选择本地 ZIP 或 GitHub 版本，再按始发日期生成独立新包。遇到未知车站会停止并提示核对，不猜测归属，不合并现有玩家数据。只有主动选择 GitHub 才请求网络。
+每次按始发日期生成独立新包，不合并玩家数据。停站引用了上游站表未列出的站码时会终止并报告。只有在程序中主动选择 GitHub 才请求网络。
 
 ## 开发与测试
 

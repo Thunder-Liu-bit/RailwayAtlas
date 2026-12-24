@@ -50,7 +50,15 @@ public partial class MainWindow : Window
             try {
                 if(File.Exists(Path.Combine(Folder,"20261224.db")) && File.Exists(Path.Combine(Folder,"20261228.db"))){
                     LoadPack(Path.Combine(Folder,"20261224.db")); Test(); File.WriteAllText(log,"OK");
-                }else{TestPackages();File.WriteAllText(log,"未附两份本地快照，仅运行独立数据包测试。\nOK");}
+                }else{
+                    if(File.Exists(Path.Combine(Folder,"20261224-gtfs.db"))){
+                        LoadStartup(Packages);
+                        if(trips.Count!=10325 || stations.Count!=3320 || stations["BJP"].Name!="北京")throw new InvalidDataException("内置 GTFS 启动验证失败");
+                        ShowStation(stations["BJP"]);
+                        if(StationGrid.Items.Count==0)throw new InvalidDataException("北京站查询无结果");
+                    }
+                    TestPackages();File.WriteAllText(log,"OK");
+                }
             }catch(Exception ex){File.WriteAllText(log,ex.ToString());Environment.ExitCode=1;}
             Application.Current.Shutdown();
         }else if(args is [_,"--preview",var file]){

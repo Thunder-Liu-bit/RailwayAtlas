@@ -31,6 +31,10 @@ internal static partial class Exchange
         }
         stream.Position=0;
         using(var archive=new ZipArchive(stream,ZipArchiveMode.Read)) {
+            using var blank=Workshop.Create();
+            ConvertFeed(blank.Db,archive,Calendar(archive)["20261224"],"20261224","fixture");
+            if(Store.Value(blank.Db,"select count(*) from station where province='未提供区划'")!="2")throw new InvalidDataException("GTFS 自动建站失败");
+            report("无基础数据库、无翻译表的 GTFS 自动建站");
             if(ConvertFeed(tmp,archive,Calendar(archive)["20261224"],"20261224","fixture")!=2 ||
                 Store.Value(tmp,"select arr from stop where number='Z2'")!="1445" || Store.Value(tmp,"select count(*) from stop where number='V8/V9'")!="2")
                 throw new InvalidDataException("GTFS 跨日或换号处理失败");
@@ -46,11 +50,18 @@ internal static partial class Exchange
             }
         } finally { foreach(var t in Tables) File.Delete(Path.Combine(folder.FullName,t.File)); folder.Delete(); }
         const string local="scratch/compare/gtfs-20261223.zip";
-        if(File.Exists(local) && Store.Value(db,"select count(*) from station where code='BJP'")=="1") {
-            using var test=Copy(db); Run(test,"delete from stop;delete from trip;");
-            using var archive=ZipFile.OpenRead(local); var dates=Calendar(archive);
-            var count=ConvertFeed(test,archive,dates["20261224"],"20261224",local);
-            if(count<5000) throw new InvalidDataException("GTFS 本地快照异常");
+        if(File.Exists(local)) {
+            using var fresh=Workshop.Create();var test=fresh.Db;
+            BuildSnapshot(test,local);
+            var count=Store.Value(test,"select count(*) from trip");
+            if(Store.Value(test,"select py from station where code='BJP'")!="Beijing" || Store.Value(test,"select count(*) from station")!="3320")throw new InvalidDataException("GTFS 站名拼音或站码合并异常");
+            report("空库生成真实快照：3320 站，北京拼音正确");
+            var basis=Path.Combine(Store.Root,"data","20261228.db");
+            if(File.Exists(basis)) {
+                EnrichGeography(test,basis);
+                if(Store.Value(test,"select city from station where code='ECW'")!="凉山彝族自治州")throw new InvalidDataException("可选区划增强异常");
+                report("可选区划增强：西昌归属正确");
+            }
             report($"真实 GTFS 20261224：{count} 趟，{Store.Value(test,"select count(*) from stop")} 条停站");
             var full=Directory.CreateTempSubdirectory("rail-full-csv-");
             try {

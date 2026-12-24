@@ -104,11 +104,69 @@ internal static partial class Exchange
     static string NormalizeCode(string code)=>code switch {"HAI"=>"ENH","UUH/"=>"UUH",_=>code};
     sealed record Service(string Id,string Label,string Initial);
     sealed record Call(int Seq,string Code,int? Arr,int? Dep,string Number);
+    const string UnknownRegion="未提供区划";
+    static void ImportStations(SqliteConnection db,SqliteTransaction tx,ZipArchive archive,Dictionary<string,string> stops)
+    {
+        var names=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var (id,name) in stops) {
+            var code=NormalizeCode(id);
+            if(string.IsNullOrWhiteSpace(code)||string.IsNullOrWhiteSpace(name))throw new InvalidDataException("stops.txt 中站码或站名为空");
+            if(!names.TryAdd(code,name) && names[code]!=name)throw new InvalidDataException("站码映射后出现不同站名："+code);
+        }
+        var pinyin=new Dictionary<string,string>();
+        foreach(var row in Feed(archive,"translations.txt","table_name,field_name,language,translation,record_id?",true)) {
+            var f=row.Fields;
+            if(f[0]=="stops" && f[1]=="stop_name" && f[2].Equals("zh-Latn-pinyin",StringComparison.OrdinalIgnoreCase) && stops.ContainsKey(f[4]))
+                pinyin.TryAdd(NormalizeCode(f[4]),f[3]);
+        }
+        var catalog=Query(db,"select code,name from station").ToDictionary(r=>r[0],r=>r[1]);
+        using var add=new Writer(db,tx,"insert into station(code,name,py,short,province,city) values($0,$1,$2,'',$3,$3)",4);
+        bool needsRegion=false;
+        foreach(var (code,name) in names) {
+            if(catalog.TryGetValue(code,out var existing)) {
+                if(existing!=name)throw new InvalidDataException("站名冲突："+code);
+                continue;
+            }
+            if(!needsRegion) {
+                Run(db,"insert or ignore into admin_province values('未提供区划');insert or ignore into admin_city values('未提供区划','未提供区划')");
+                needsRegion=true;
+            }
+            add.Add(code,name,pinyin.GetValueOrDefault(code,""),UnknownRegion);
+        }
+    }
+    // Optional private catalog: only enrich exact code + name matches. Never copy its trips.
+    static void EnrichGeography(SqliteConnection db,string path)
+    {
+        if(!File.Exists(path))return;
+        using var source=Store.Open(path); Store.CheckFile(source);
+        using var tx=db.BeginTransaction();
+        using var region=new Writer(db,tx,"insert or ignore into admin_province values($0)",1);
+        using var city=new Writer(db,tx,"insert or ignore into admin_city values($0,$1)",2);
+        using var update=new Writer(db,tx,"update station set py=$2,short=$3,province=$4,city=$5 where code=$0 and name=$1",6);
+        foreach(var row in Query(source,"select province,city from admin_city")){region.Add(row[0]);city.Add(row[0],row[1]);}
+        foreach(var row in Query(source,"select code,name,py,short,province,city from station")) {
+            if(row[4]=="境外" && row[5]=="老挝") {
+                row[4]="老挝（境外）";region.Add(row[4]);city.Add(row[4],row[5]);
+            }
+            update.Add(row);
+        }
+        Run(db,"delete from admin_city where province='未提供区划' and not exists(select 1 from station where province='未提供区划');delete from admin_province where province='未提供区划' and not exists(select 1 from admin_city where province='未提供区划');update meta set description=description||' 已使用本地资料补充区划和拼音，分享前需另核对其许可。'");
+        Store.RequireValid(db); tx.Commit();
+    }
+    internal static void BuildSnapshot(SqliteConnection db,string zip)
+    {
+        using var stream=File.OpenRead(zip);
+        if(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream))!="F2D6A6D8CC21B6F8BE412E4CD26D64F66D0386EA91B7F8B2409D354E170C171A")throw new InvalidDataException("上游快照校验失败");
+        stream.Position=0;
+        using var archive=new ZipArchive(stream,ZipArchiveMode.Read);
+        const string date="20261224";
+        if(ConvertFeed(db,archive,Calendar(archive)[date],date,"GitHub gtfs-20261223-080106")!=10325 || Store.Value(db,"select count(*) from stop")!="98119")
+            throw new InvalidDataException("内置运行图与预期不符");
+    }
     static int ConvertFeed(SqliteConnection db,ZipArchive archive,HashSet<string> active,string date,string origin)
     {
         if(Store.Value(db,"select count(*) from trip")!="0" || Store.Value(db,"select count(*) from stop")!="0")
             throw new InvalidOperationException("仅允许将 GTFS 转入独立的空车次工作副本。");
-        var catalog=Query(db,"select code,name from station").ToDictionary(r=>r[0],r=>r[1]);
         var stops=Feed(archive,"stops.txt","stop_id,stop_name").ToDictionary(r=>r.Fields[0],r=>r.Fields[1]);
         var labels=Feed(archive,"routes.txt","route_id,route_short_name",true).ToDictionary(r=>r.Fields[0],r=>r.Fields[1]);
         var services=new List<Service>(); var ids=new HashSet<string>();
@@ -126,18 +184,17 @@ internal static partial class Exchange
         var grouped=new Dictionary<string,SortedDictionary<int,Record>>(); var missing=new SortedSet<string>();
         foreach(var r in Feed(archive,"stop_times.txt","trip_id,stop_sequence,stop_id,arrival_time,departure_time")) {
             var f=r.Fields; if(!ids.Contains(f[0])) continue;
-            string code=NormalizeCode(f[2]);
-            if(!stops.TryGetValue(f[2],out var name) || !catalog.TryGetValue(code,out var expected) || expected!=name)
-                missing.Add($"{f[2]} {name ?? "未列入 stops.txt"}（基础库：{catalog.GetValueOrDefault(code,"缺失")}）");
+            if(!stops.ContainsKey(f[2]))missing.Add(f[2]);
             if(!grouped.TryGetValue(f[0],out var list)) grouped.Add(f[0],list=new());
             if(!list.TryAdd(Sequence(r,f[1]),r)) throw r.Error("重复站序："+f[0]);
         }
-        if(missing.Count>0)throw new InvalidDataException($"有 {missing.Count} 座车站需核对，已停止转换。请先核对基础资料，不会自动猜测归属。\n"+string.Join("\n",missing.Take(20)));
+        if(missing.Count>0)throw new InvalidDataException($"stops.txt 缺少 {missing.Count} 个停站引用的站码：\n"+string.Join("\n",missing.Take(20)));
         using var tx=db.BeginTransaction();
+        ImportStations(db,tx,archive,stops);
         using var meta=new Writer(db,tx,"update meta set title=$0,author=$1,version=$2,description=$3,date=$4",5);
         var github=origin.StartsWith("GitHub ");
         string credit=github ? $"中国铁路时刻表 GTFS · {Repo} · https://github.com/{Repo}/releases · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · 已按日期筛选、映射站码、处理跨日与换号、去重并转为 SQLite。非上游原版。许可及免责：https://github.com/{Repo}/blob/main/LICENSE" : "本地 ZIP 转换；分享前请补充数据来源、许可和改动说明。";
-        meta.Add("中国铁路 GTFS · "+date,github?Repo:"本地导入",origin,credit,date);
+        meta.Add("中国铁路 GTFS · "+date,github?"wensimehrp (Jeremy Gao)":"本地导入",origin,credit+" 站名和可用拼音来自 GTFS，不含坐标。",date);
         using var trip=new Writer(db,tx,"insert into trip(id,numbers,kind) values($0,$1,$2)",3);
         using var stop=new Writer(db,tx,"insert into stop(id,seq,code,arr,dep,number) values($0,$1,$2,$3,$4,$5)",6);
         var byNumber=new Dictionary<string,List<Call[]>>(); var used=new HashSet<string>();
@@ -163,11 +220,11 @@ internal static partial class Exchange
             trip.Add(key,number,number[..1]);
             foreach(var c in calls) stop.Add(key,c.Seq,c.Code,c.Arr,c.Dep,c.Number);
         }
-        tx.Commit(); Store.RequireValid(db); return used.Count;
+        Store.RequireValid(db); tx.Commit(); return used.Count;
     }
     internal static async Task<bool> Gtfs(SqliteConnection db)
     {
-        int mode=Choose("创建独立 GTFS 数据包","支持中国铁路 GTFS（含 calendar_dates.txt）。仅选择 GitHub 才联网，不访问 12306；不合并任何玩家数据。",
+        int mode=Choose("创建独立 GTFS 数据包","从中国铁路 GTFS 自动建立站表，无需预装数据库。未提供的行政区划不会猜测。仅选择 GitHub 才联网。",
             ["选择本地 GTFS ZIP · 离线转换", "检查 GitHub 发布版本 · 联网获取列表"]);
         if(mode<0)return false;
         Stream content; string origin;
@@ -176,7 +233,10 @@ internal static partial class Exchange
             if(new FileInfo(dlg.FileName).Length>ZipLimit)throw new InvalidDataException("ZIP 大于 256 MiB");
             content=File.OpenRead(dlg.FileName); origin=Path.GetFileName(dlg.FileName);
         } else {
-            var asset=await SelectRelease(); if(asset==null) return false;
+            Asset? asset;
+            try { asset=await SelectRelease(); }
+            catch(HttpRequestException ex) {throw new IOException($"GitHub 列表获取失败（{ex.StatusCode}）。可在 https://github.com/{Repo}/releases 下载 output_gtfs.zip，选择本地 GTFS ZIP 转换。",ex);}
+            if(asset==null) return false;
             if(asset.Size>ZipLimit) throw new InvalidDataException("ZIP 大于 256 MiB");
             if(!Confirm($"下载 {asset.Tag} / {asset.Name}？\n预计下载 {asset.Size/1048576d:N2} MiB。")) return false;
             var bytes=await Get(asset.Url);
@@ -191,6 +251,8 @@ internal static partial class Exchange
             string date=dates[pick];
             if(AlreadyDownloaded(date,origin) && !Confirm($"已存在同版本、同日的运行图：{origin} · {date}。\n仍要创建独立副本吗？原有数据包不会被覆盖。"))return false;
             var count=await Task.Run(()=>ConvertFeed(db,archive,calendar[date],date,origin));
+            try { await Task.Run(()=>EnrichGeography(db,Path.Combine(Store.Root,"data","20261228.db"))); }
+            catch(Exception ex) {MessageBox.Show("可选区划资料不可用，已保留 GTFS 原始站表："+ex.Message);}
             return Confirm($"转换并校验完成：{date}，共 {count:N0} 趟。\n是否添加为独立数据包？不会覆盖或切换当前存档。");
         }
     }

@@ -11,10 +11,16 @@ foreach ($app in 'Desk','Editor') {
 
 if (!$LocalData) {
     if (Test-Path "$stage\*\data\*.db") { throw 'Use a clean source checkout without local databases' }
+    $zip = "$stage\output_gtfs.zip"
+    $cache = "$root\scratch\compare\gtfs-20261223.zip"
+    if (Test-Path $cache) { Copy-Item $cache $zip }
+    else { Invoke-WebRequest -UseBasicParsing 'https://github.com/wensimehrp/chinese-railway-gtfs/releases/download/gtfs-20261223-080106/output_gtfs.zip' -OutFile $zip }
+    $p = Start-Process "$stage\Editor\RailwayEditor.exe" -ArgumentList "--build-snapshot `"$zip`"" -Wait -PassThru
+    if ($p.ExitCode) { throw 'GTFS snapshot failed' }
     $p = Start-Process "$stage\Editor\RailwayEditor.exe" -ArgumentList '--export-example' -Wait -PassThru
     if ($p.ExitCode) { throw 'Sample export failed' }
     New-Item -ItemType Directory -Force "$stage\Desk\data" | Out-Null
-    Copy-Item "$stage\Editor\data\bay-night.db" "$stage\Desk\data"
+    Copy-Item "$stage\Editor\data\*.db" "$stage\Desk\data"
     $portable = "$stage\RailwayAtlas"
     New-Item -ItemType Directory $portable | Out-Null
     foreach ($app in 'Desk','Editor') { Copy-Item "$stage\$app\*" $portable -Recurse -Force }
@@ -29,7 +35,7 @@ foreach ($app in 'Desk','Editor') {
     $base = "$stage\$app\"
     foreach ($file in Get-ChildItem $base -Recurse -File) {
         $rel = $file.FullName.Substring($base.Length)
-        if ($rel -like 'data\*' -and $rel -ne 'data\bay-night.db' -and (!$LocalData -or $rel -notin 'data\20261224.db','data\20261228.db')) {continue}
+        if ($rel -like 'data\*' -and $rel -notin 'data\bay-night.db','data\20261224-gtfs.db' -and (!$LocalData -or $rel -notin 'data\20261224.db','data\20261228.db')) {continue}
         $other = if ($app -eq 'Desk') {'Editor'} else {'Desk'}
         $peer = "$stage\$other\$rel"
         if (Test-Path -LiteralPath $peer) {

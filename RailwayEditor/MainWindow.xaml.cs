@@ -151,10 +151,8 @@ public partial class MainWindow : Window
     async void StartGtfs(){
         if(busy)return;busy=true;Shell.IsEnabled=false;string? tmp=null;
         try{
-            Status.Text="从软件内置资料创建独立工作副本，不使用当前草稿。";
-            var source=Path.Combine(Store.Root,"data","20261228.db");
-            if(!File.Exists(source))throw new FileNotFoundException("GTFS 转换需要已核验的车站和区划基础包 data/20261228.db。源码版不附多源数据，可先新建世界并导入 CSV 示例。");
-            using var candidate=Workshop.Create(source,true,title:"GTFS 导入");tmp=candidate.FileName;
+            Status.Text="从 GTFS 读取车站与时刻，生成独立数据包，不使用当前草稿。";
+            using var candidate=Workshop.Create(title:"GTFS 导入");tmp=candidate.FileName;
             bool ok=await Exchange.Gtfs(candidate.Db);
             if(ok){var path=candidate.Publish(category:"downloaded");MessageBox.Show(this,"已添加独立数据包，不会自动切换或合并。\n"+path,"导入完成");}
         }catch(Exception ex){Error(ex);}finally{
