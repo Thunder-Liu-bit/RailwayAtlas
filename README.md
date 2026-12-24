@@ -10,6 +10,11 @@ RailwayAtlas 是一套 Windows 桌面工具。用 **RailwayDesk** 查站、查�
 
 ## 下载 Windows x64 版
 
+> [!IMPORTANT]
+> **初次使用想查真实车次？** 发行版仅附虚构的“海湾夜行线”。建议保留勾选 **Editor**，通过 [GitHub 上的中国铁路 GTFS 项目](https://github.com/wensimehrp/chinese-railway-gtfs/releases) 获取车次数据。
+>
+> **转换前需另备基础站表 `data/20261228.db`，发行版未附带。** 已有站表时，在 Editor 选择 **GitHub / 本地 GTFS → 检查 GitHub 发布版本**，选好版本和始发日期，转换后添加为独立数据包，再到 Desk 的 **数据包管理** 中刷新并启用。没有站表时，可直接导入已转换的 `.db` 运行图，或查询 `V8` 体验示例。
+
 **[前往最新 Release 下载 →](https://github.com/Thunder-Liu-bit/RailwayAtlas/releases/latest)**
 
 | 选择 | 适合谁 |
