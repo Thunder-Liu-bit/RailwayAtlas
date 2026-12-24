@@ -8,6 +8,9 @@ on:
       commit:
         description: Full source commit of the draft
         required: true
+      draft_id:
+        description: Numeric release ID
+        required: true
 permissions:
   contents: write
 jobs:
@@ -51,11 +54,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           SOURCE: ${{ inputs.commit }}
+          DRAFT_ID: ${{ inputs.draft_id }}
         run: |
-          $draft = gh release view $env:TAG --json isDraft,targetCommitish | ConvertFrom-Json
-          if (!$draft.isDraft -or $draft.targetCommitish -ne $env:SOURCE -or (git rev-parse HEAD) -ne $env:SOURCE) { throw 'Not the expected draft' }
+          if ($env:DRAFT_ID -notmatch '^[0-9]+$') { throw 'Invalid release ID' }
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN" }
+          $api = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases"
+          $draft = Invoke-RestMethod "$api/$env:DRAFT_ID" -Headers $headers
+          if (!$draft.draft -or $draft.tag_name -ne $env:TAG -or $draft.target_commitish -ne $env:SOURCE -or (git rev-parse HEAD) -ne $env:SOURCE) { throw 'Not the expected draft' }
           $files = Get-ChildItem publish/release/Railway* -File
           if ($files.Count -ne 4) { throw 'Unexpected package count' }
           $files | ForEach-Object { (Get-FileHash $_).Hash.ToLower() + '  ' + $_.Name } | Set-Content publish/release/SHA256SUMS.txt -Encoding ascii
-          $paths = (Get-ChildItem publish/release -File).FullName
-          gh release upload $env:TAG @paths --clobber
+          foreach ($file in Get-ChildItem publish/release -File) {
+            $previous = $draft.assets | Where-Object name -eq $file.Name
+            if ($previous) { Invoke-RestMethod "$api/assets/$($previous.id)" -Method Delete -Headers $headers }
+            $url = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$env:DRAFT_ID/assets?name=$($file.Name)"
+            $asset = Invoke-RestMethod $url -Method Post -Headers $headers -InFile $file.FullName -ContentType 'application/octet-stream'
+            if ($asset.size -ne $file.Length -or $asset.digest -ne ('sha256:' + (Get-FileHash $file).Hash)) { throw 'Asset mismatch' }
+            $asset.name
+          }
