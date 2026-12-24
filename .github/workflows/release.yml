@@ -1,0 +1,60 @@
+name: Build Windows release draft
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing draft tag (e.g. v0.1.0)
+        required: true
+      commit:
+        description: Full source commit of the draft
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build packages from clean sources
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $compiler)) { choco install nsis -y --no-progress }
+          ./installer/build.ps1 -Compiler $compiler
+      - name: Compare portable files and run smoke tests
+        shell: pwsh
+        run: |
+          foreach ($ext in 'zip','tar.gz') {
+            $dir = New-Item -Type Directory "$env:RUNNER_TEMP/test-$ext"
+            tar.exe -xf "publish/release/RailwayAtlas-Portable-x64.$ext" -C $dir
+            if ($LASTEXITCODE) { throw 'Extraction failed' }
+            $files = Get-ChildItem $dir -Recurse -File
+            if (($files | Where-Object Extension -eq '.db').Name -join ',' -ne 'bay-night.db') { throw 'Unexpected database' }
+            $hashes = $files | ForEach-Object { $_.FullName.Substring($dir.FullName.Length) + (Get-FileHash $_.FullName).Hash }
+            if ($ext -eq 'zip') { $reference = $hashes } elseif (Compare-Object $reference $hashes) { throw 'Portable content differs' }
+          }
+          foreach ($app in 'Desk','Editor') {
+            $p = Start-Process "$dir/RailwayAtlas/Railway$app.exe" -ArgumentList "--test $env:RUNNER_TEMP/$app.log" -Wait -PassThru
+            Get-Content "$env:RUNNER_TEMP/$app.log"
+            if ($p.ExitCode) { throw "$app tests failed" }
+          }
+      - name: Upload to matching draft only
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          SOURCE: ${{ inputs.commit }}
+        run: |
+          $draft = gh release view $env:TAG --json isDraft,targetCommitish | ConvertFrom-Json
+          if (!$draft.isDraft -or $draft.targetCommitish -ne $env:SOURCE -or (git rev-parse HEAD) -ne $env:SOURCE) { throw 'Not the expected draft' }
+          $files = Get-ChildItem publish/release/Railway* -File
+          if ($files.Count -ne 4) { throw 'Unexpected package count' }
+          $files | ForEach-Object { (Get-FileHash $_).Hash.ToLower() + '  ' + $_.Name } | Set-Content publish/release/SHA256SUMS.txt -Encoding ascii
+          gh release upload $env:TAG ./publish/release/* --clobber
