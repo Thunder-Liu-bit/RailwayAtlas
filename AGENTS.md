@@ -10,6 +10,8 @@
 
 ## 产品定位与工程导航
 
+新人先看[开发入门](docs/DEVELOPMENT.md)、[技术架构](docs/ARCHITECTURE.md)和[贡献说明](CONTRIBUTING.md)。需要在本机启动 Web，可从根目录执行 `node scripts/prepare-dev.mjs --start`。已备齐依赖和成品时可加 `--offline`。
+
 自 v0.2.0 起，[RailwayWeb](https://thunder-liu-bit.github.io/RailwayAtlas/) 是主查询端，RailwayEditor 是 Windows 创作和转换工具。两端沿用同一套 SQLite 运行图格式与维护流程。运行图日期表示列车始发日，查询只反映所选运行图的计划停站。保留个人作品和项目分发数据之间的边界。
 
 ### Windows 编辑器与历史查询端
@@ -24,6 +26,8 @@
 - [领域类型与格式](RailwayWeb/src/domain.ts) → [只读校验与查询索引](RailwayWeb/src/engine.ts) → [Web Worker](RailwayWeb/src/rail.worker.ts)。Web 独立实现校验逻辑，不链接 C# 的 Store。包管理与切换见 [Library.vue](RailwayWeb/src/Library.vue)、[storage.ts](RailwayWeb/src/storage.ts)、[state.ts](RailwayWeb/src/state.ts)。
 
 ## 数据红线
+
+按[数据管线](docs/DATA_PIPELINE.md)复现滚动包，按[数据库字典](docs/DATABASE.md)解释字段。[研究示例](examples/README.md)的统计只反映所选计划运行图。变更数据语义时同时更新示例及其核对基准。涉及论文引用或发行变更时同步检查 [CITATION.cff](CITATION.cff) 和 [CHANGELOG](CHANGELOG.md)。
 
 1. **只有一个列车时刻上游**：[wensimehrp/chinese-railway-gtfs](https://github.com/wensimehrp/chinese-railway-gtfs/releases)。禁止自动合入 RailLive、旧混合库、玩家存档或 12306 搜索结果。RailGo-Parser 是上游工具，不是本项目依赖。12306 仅在必要时少量抽查，优先用已有缓存；不批量请求，不绕过限流。异常只记录、对比、上报，不暗中改表。
 2. 官方分发只提供两份运行图，`RailwayData-20261224.db` 固定归档，另一份按 [latest.psd1](installer/latest.psd1) 滚动。改新包要同步核验 `Tag`、`Date`、`Sha256`。这里的摘要对应 **上游 GTFS ZIP**，成品 DB 按对应正式 Release 的 `SHA256SUMS.txt` 校验，固定归档另核原始摘要。不要改历史归档或用未校验的数据替换它。分别记录 Editor 版本、Web 构建提交、上游标签、数据截止日和列车始发日。数据截止取自上游 `feed_info.txt` 的 `feed_version`，与标签日期交叉核对并标在新库说明、选包页、README 和发布说明。不要用日历最后一天推断数据时效或完整性。
@@ -101,9 +105,12 @@ try {
 
 ## 构建与发布
 
+- [普通 CI](.github/workflows/checks.yml) 在 main 推送和目标为 main 的 PR 上运行。它在临时运行器中构建并测试，不写 Release 或 Pages。涉及存档整理时运行 `python -X utf8 tests/test_archives.py`，文档相对链接在暂存后用 `python -X utf8 tests/check_links.py` 核对。
 - **Windows Release** 使用 [build.ps1](installer/build.ps1)、[setup.nsi](installer/setup.nsi) 和 [release.yml](.github/workflows/release.yml)，需要 Python 3 和 NSIS 3 Unicode。该工作流只上传匹配草稿，不会自动公开。核对一个 Editor 安装 EXE、两个内容一致的 Editor 便携包、两份 DB、校验表及下载链接，共 6 个附件。版本来自 Editor 项目文件。目标草稿必须为空且标签、提交和 ID 匹配。不要误用旧机 `artifacts/` 下绑定过期 ID 的临时脚本。
 - **GitHub Pages** 使用 [pages.yml](.github/workflows/pages.yml)。输入已公开的 Editor 与运行图正式版标签取得数据，Web 源码来自工作流选定的 Git 引用。构建与测试通过后会**公开部署**，仅在当前请求明确授权更新公开站点时触发。日常验证在本机完成。核对 [静态产物](RailwayWeb/scripts/offline.mjs) 仅包含预期运行图并保留 `notices/`。
 
 ## 可选协作工具
+
+仓库内置 [`railwayatlas-archives`](.agents/skills/railwayatlas-archives/SKILL.md)，用于盘点、查重、归档独立副本和指导通过 Editor 转换存档。未经指定不扫描个人目录，默认只读，保留异常文件与伴随日志。运行 `python scripts/package_skill.py` 可单独打包，禁止夹带用户数据库、清单或私有设置。
 
 按需参考 `desktop-to-pwa` 做移动适配与离线验收，`evolve-existing-app` 做已有功能改进，`offline-product-workshop` 做离线数据产品规划，`github-ship` 做已授权的 GitHub 交付。遵循用户指示和本仓库约定。Skill 不增加操作授权，也不作为构建或运行依赖。换机后可直接按仓库文档继续开发。

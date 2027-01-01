@@ -1,0 +1,63 @@
+name: RailwayAtlas checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check archive skill and documentation
+        run: |
+          python -X utf8 tests/test_archives.py
+          if ($LASTEXITCODE) { throw 'Skill tests failed' }
+          python -X utf8 tests/check_links.py
+      # Reuse the normal build even when a new snapshot has no public release yet.
+      - name: Build Editor and verify the configured snapshot
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $compiler)) { choco install nsis -y --no-progress }
+          ./installer/build.ps1 -Compiler $compiler
+      - name: Test Editor with both timetables
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'portable'
+          python -c "import shutil,sys; shutil.unpack_archive('publish/release/RailwayEditor-Portable-x64.zip',sys.argv[1])" $dir
+          if ($LASTEXITCODE) { throw 'Extraction failed' }
+          $log = Join-Path $env:RUNNER_TEMP 'editor.log'
+          $p = Start-Process "$dir/RailwayEditor/RailwayEditor.exe" -ArgumentList "--test `"$log`"" -WorkingDirectory "$dir/RailwayEditor" -WindowStyle Hidden -Wait -PassThru
+          Get-Content $log -Encoding UTF8
+          if ($p.ExitCode -or (Get-Content $log -Tail 1) -ne 'OK') { throw 'Editor test failed' }
+      - name: Check research examples
+        run: |
+          $cfg = Import-PowerShellDataFile ./installer/latest.psd1
+          python -X utf8 examples/python/report.py "publish/release/RailwayData-$($cfg.Date).db" --compare publish/release/RailwayData-20261224.db --check
+      - name: Test Web queries, production build and offline browser
+        working-directory: RailwayWeb
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { throw 'Dependency installation failed' }
+          npm run prepare-data -- ../publish/release
+          if ($LASTEXITCODE) { throw 'Database validation failed' }
+          npm test
+          if ($LASTEXITCODE) { throw 'Query tests failed' }
+          npm run build
+          if ($LASTEXITCODE) { throw 'Production build failed' }
+          npm run test:browser

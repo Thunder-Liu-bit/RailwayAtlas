@@ -1,0 +1,4 @@
+interface:
+  display_name: "铁道图志存档整理"
+  short_description: "核验铁路运行图，按日期整理副本，识别重复与异常存档并保留原件"
+  default_prompt: "使用 $railwayatlas-archives 盘点指定目录的运行图，列出重复与异常项，按我的要求另存整理后的副本。"

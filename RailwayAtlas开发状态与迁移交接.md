@@ -2,6 +2,8 @@
 
 ## 从 v0.2.0 继续开发
 
+首次接手可按[开发入门](docs/DEVELOPMENT.md)准备依赖与成品，随后查阅[技术架构](docs/ARCHITECTURE.md)、[数据库字典](docs/DATABASE.md)、[数据复现步骤](docs/DATA_PIPELINE.md)和[研究示例](examples/README.md)。[存档 Skill](.agents/skills/railwayatlas-archives/SKILL.md)可在迁移前盘点独立文件。它不会恢复未提交的编辑、浏览器收藏或历史。
+
 [RailwayWeb](https://thunder-liu-bit.github.io/RailwayAtlas/) 承担手机和电脑上的离线查询。[RailwayEditor](RailwayEditor/) 在 Windows 上创建、检查、转换和导出运行图。RailwayDesk 停止新版维护和分发，源码供兼容验证。既有安装无需移除。
 
 先核对工作区、分支、最新提交和[协作规则](AGENTS.md)。换机时保留完整源码、Git 历史和个人资料。依赖与构建产物可在新机重新生成。请单独备份用户的 `workspace/`、`backups/` 和 `data/`。浏览器中的个人运行图请先从「管理」导出，收藏和历史留在原浏览器中。

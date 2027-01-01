@@ -19,6 +19,9 @@
 *.pfx
 *.key
 *.user
+__pycache__/
+*.py[cod]
+.venv/
 .vs/
 .idea/
 bin/

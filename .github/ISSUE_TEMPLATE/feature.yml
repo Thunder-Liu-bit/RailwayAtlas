@@ -1,0 +1,14 @@
+name: 功能建议
+description: 描述真实的查询、创作、研究或存档整理需求
+body:
+  - type: textarea
+    id: use
+    attributes:
+      label: 你要完成什么，现在卡在哪一步
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: 理想操作和预期结果
+      description: 可以给出示例站码或车次。如需联网、增加数据来源或改变旧存档，请说明影响。

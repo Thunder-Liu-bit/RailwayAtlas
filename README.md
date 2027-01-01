@@ -1,5 +1,7 @@
 # 铁道图志 · RailwayAtlas
 
+[English](README.en.md) · [开发入门](docs/DEVELOPMENT.md) · [数据研究](examples/README.md) · [贡献指南](CONTRIBUTING.md)
+
 **[打开离线时刻表](https://thunder-liu-bit.github.io/RailwayAtlas/)　·　[下载 Windows 编辑器](https://github.com/Thunder-Liu-bit/RailwayAtlas/releases/latest/download/RailwayEditor-Setup-x64.exe)　·　[下载 2027-01-01 运行图](https://github.com/Thunder-Liu-bit/RailwayAtlas/releases/download/v0.2.0/RailwayData-20270101.db)**
 
 在手机上查一座车站的全部停靠列车，沿时间轴看一趟夜车如何跨日、换号。也可以在电脑上编一张自己的运行图，把一个 `.db` 文件发给朋友，双方都能离线查询。
@@ -62,6 +64,31 @@
 
 列车、停站、时刻和车次号只取自 Jeremy Gao（wensimehrp）的 [Chinese Railway GTFS](https://github.com/wensimehrp/chinese-railway-gtfs)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。RailwayAtlas 按日筛选、映射站码、处理跨日和换号、去除完全重复的记录并转为 SQLite。没有逐站换号信息时显示完整斜杠车次。独立站表补充拼音和行政区划。项目与铁路运营方无隶属关系。
 
-- [RailwayWeb 构建与离线测试](RailwayWeb/README.md) 使用 Node.js 24、Vue、TypeScript、Vite 和 sql.js。
-- [Editor 构建、数据核验与发布](RailwayAtlas开发状态与迁移交接.md) 使用 .NET 10 WPF 和 SQLite。提交问题时请附软件版本、运行图版本和最小复现步骤，避免上传个人存档。
-- [第三方声明与署名模板](THIRD_PARTY_NOTICES.md) · [MIT 许可](LICENSE) 适用于原创代码、文档和虚构示例。第三方数据、依赖和用户作品各自保留原许可。
+### 从源码开始
+
+下载并解压[当前源码](https://github.com/Thunder-Liu-bit/RailwayAtlas/archive/refs/heads/main.zip)，安装 Node.js 24，在仓库根目录执行以下命令。它会准备依赖，下载并校验对应版本的两份成品，然后启动[本地开发服务器](http://127.0.0.1:5173/)。
+
+```sh
+node scripts/prepare-dev.mjs --start
+```
+
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 修改 PWA 或 Windows 编辑器 | [开发入门](docs/DEVELOPMENT.md) · [技术架构](docs/ARCHITECTURE.md) · [Web 离线验收](RailwayWeb/README.md) |
+| 使用 SQLite 或 Python 分析运行图 | [数据库字典](docs/DATABASE.md) · [六个 SQL、双图报告和 NetworkX 示例](examples/README.md) |
+| 从上游 GTFS 重建并核验成品 | [数据管线](docs/DATA_PIPELINE.md) · [版本基线和交接](RailwayAtlas开发状态与迁移交接.md) |
+| 报告问题或提交改进 | [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [后续方向](ROADMAP.md) |
+
+### 整理自己的存档
+
+源码随附 [`$railwayatlas-archives`](.agents/skills/railwayatlas-archives/SKILL.md)。可以请支持 Skill 的助手「盘点这个文件夹，找出字节相同的运行图，按始发日把副本放到新目录，列出异常，保留原件」。没有 AI 工具也能用 Python 3.10+ 运行下面的只读盘点。
+
+```sh
+python -X utf8 .agents/skills/railwayatlas-archives/scripts/archive.py "<存档目录>"
+```
+
+需要另存副本、校验正式包或打包独立 Skill 时，见[使用与打包说明](docs/DEVELOPMENT.md#整理运行图和分发-skill)。没有收到可信校验表的存档按未核实来源处理。
+
+### 引用与许可
+
+引用软件可用 [CITATION.cff](CITATION.cff)。研究时另记上游版本、始发日、成品摘要和统计口径。原创代码、文档和虚构示例适用 [MIT 许可](LICENSE)。第三方数据、依赖和用户作品保留各自许可，见[第三方声明与署名模板](THIRD_PARTY_NOTICES.md)。

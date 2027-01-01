@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "Cite RailwayAtlas as software. Credit the upstream GTFS separately and report the release, departure date, snapshot tag and database checksum."
+type: software
+title: "RailwayAtlas · 铁道图志"
+authors:
+  - name: "Thunder-Liu-bit and RailwayAtlas contributors"
+repository-code: "https://github.com/Thunder-Liu-bit/RailwayAtlas"
+url: "https://thunder-liu-bit.github.io/RailwayAtlas/"
+version: "0.2.0"
+date-released: 2027-01-01
+license: MIT
+references:
+  - type: data
+    title: "China Railway Timetable GTFS"
+    authors:
+      - family-names: "Gao"
+        given-names: "Jeremy"
+    url: "https://github.com/wensimehrp/chinese-railway-gtfs/releases"
+    license: CC-BY-4.0

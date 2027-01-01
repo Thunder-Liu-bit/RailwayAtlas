@@ -1,0 +1,24 @@
+name: 运行图或区划问题
+description: 核对计划停站、时刻、站码、拼音、站名和行政区划
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 文件名、始发日期、上游版本
+      description: 见 Web「管理 → 版本、来源及文件」。自制图请注明来源。
+    validations:
+      required: true
+  - type: textarea
+    id: record
+    attributes:
+      label: 哪条记录需要核实
+      description: 请提供站码、车次、运行编号、站序、到发及跨日情况中与问题有关的字段。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 差异及核验依据
+      description: 如有公开来源请附链接。只需最小示例，请勿上传私人存档或整份上游数据。
+    validations:
+      required: true

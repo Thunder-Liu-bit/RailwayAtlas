@@ -1,0 +1,30 @@
+name: 程序错误
+description: 报告 RailwayWeb 或 RailwayEditor 的异常
+body:
+  - type: markdown
+    attributes:
+      value: 请用公开运行图或「海湾夜行线」复现。请勿上传私人存档、个人信息或凭据。
+  - type: dropdown
+    id: product
+    attributes:
+      label: 发生位置
+      options:
+        - RailwayWeb 浏览器
+        - RailwayWeb 主屏幕应用
+        - RailwayEditor
+        - 开发脚本或存档 Skill
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 设备、系统、浏览器或 Editor 版本
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤、预期和实际结果
+      description: 写明运行图版本、始发日、是否断网及具体查询条件。截图请去掉个人信息。
+    validations:
+      required: true

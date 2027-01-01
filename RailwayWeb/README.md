@@ -13,6 +13,8 @@
 
 ## 本地构建与预览
 
+快速启动可在仓库根目录执行 `node scripts/prepare-dev.mjs --start`。[开发入门](../docs/DEVELOPMENT.md)说明了自动下载、离线复用和依赖安装。下方保留手动准备与生产验收步骤。
+
 使用 Node.js 24。先从[本项目的正式 Release](https://github.com/Thunder-Liu-bit/RailwayAtlas/releases) 获取与当前 `installer/latest.psd1` 对应的两份 `RailwayData-*.db` 和 `SHA256SUMS.txt`，放在同一目录。以下命令在仓库根目录执行，示例使用 `publish/release`。
 
 ```powershell
