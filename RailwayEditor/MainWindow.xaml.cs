@@ -119,10 +119,8 @@ public partial class MainWindow : Window
         }
         var buttons=new WrapPanel();stack.Children.Add(buttons);
         Add(buttons,"修改资料 / 重命名",EditInfo,true);Add(buttons,"另存为新草稿",()=>UseCopy());
-        Add(buttons,"手动备份",()=>Save(this,new()));Add(buttons,"导出分享包",()=>{
-            var dlg=new SaveFileDialog{Filter="运行图数据库|*.db",FileName="Railway-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")};if(dlg.ShowDialog(this)==true){Store.Snapshot(db,dlg.FileName,true);Status.Text="分享包已导出："+dlg.FileName;}
-        });
-        stack.Children.Add(Hint("建议顺序：添加行政区划 → 建立车站 → 编排车次。也可以直接从 CSV 导入。\n草稿会保留在本机，只有发布后的运行图才会出现在 RailwayDesk。\n\n当前草稿："+Current.FileName+(work?.Target==null?"":"\n可更新的创作包："+Current.Target)));
+        Add(buttons,"手动备份",()=>Save(this,new()));Add(buttons,"导出分享包",ExportPack);
+        stack.Children.Add(Hint("建议顺序：添加行政区划 → 建立车站 → 编排车次。也可以直接从 CSV 导入。\n草稿保留在本机。点击“导出分享包”，在铁道图志网页版中选择“导入本地运行图”即可查询。\n\n当前草稿："+Current.FileName+(work?.Target==null?"":"\n可更新的创作包："+Current.Target)));
         return new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
     }
     void UseCopy(){var copy=Workshop.Create(Current.FileName,title:Current.Title+" · 副本");Use(copy);Body.Content=Overview();}
@@ -138,15 +136,25 @@ public partial class MainWindow : Window
         Add(bar,"导入并预览",()=>{if(Exchange.Import(Current.Db,Current.BeforeChange)){UpdateHeader();Status.Text="已导入工作草稿，请检查后发布。";}},true);Add(bar,"导出数据 / 空白模板",()=>Exchange.Export(Current.Db));return panel;}
     void Save(object sender,RoutedEventArgs e)=>Do(()=>Status.Text="草稿已保存并创建手动备份："+Current.Backup(true));
     void Check(object sender,RoutedEventArgs e)=>Do(()=>{Store.RequireValid(Current.Db);MessageBox.Show(this,"完整性检查通过。\n"+Workshop.Warnings(Current.Db),"运行图检查");});
+    void ExportPack(){
+        var dlg=new SaveFileDialog{Filter="运行图数据库|*.db",FileName="Railway-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")};
+        if(dlg.ShowDialog(this)!=true)return;
+        Store.Snapshot(Current.Db,dlg.FileName,true);
+        Status.Text="已导出，可在铁道图志网页版中导入："+dlg.FileName;
+    }
     void Preview(object sender,RoutedEventArgs e)=>Do(()=>{
-        Store.RequireValid(Current.Db);var program=Path.Combine(Store.Root,"RailwayDesk.exe");if(!File.Exists(program))throw new FileNotFoundException("请将 RailwayDesk 与编辑器放在同一目录。");
+        Store.RequireValid(Current.Db);var program=Path.Combine(Store.Root,"RailwayDesk.exe");
+        if(!File.Exists(program)){
+            if(Confirm("可在铁道图志网页版预览。保存 .db 文件后，选择“导入本地运行图”。已有运行图时，请在“管理”中启用新副本。\n\n现在导出分享包？"))ExportPack();
+            return;
+        }
         Process.Start(new ProcessStartInfo(program){ArgumentList={"--preview",Current.FileName}});
     });
     void Publish(object sender,RoutedEventArgs e)=>Do(()=>{
         Store.RequireValid(Current.Db);var warnings=Workshop.Warnings(Current.Db);bool replace=false;
         if(Current.Target!=null){var answer=MessageBox.Show(this,$"{warnings}\n\n是：备份后更新已关联的创作包\n{Current.Target}\n否：发布为另一个独立包","发布 · "+Current.Title,MessageBoxButton.YesNoCancel,MessageBoxImage.Question,MessageBoxResult.Cancel);if(answer==MessageBoxResult.Cancel)return;replace=answer==MessageBoxResult.Yes;}
         else if(!Confirm(warnings+"\n\n将「"+Current.Title+"」发布为新数据包？"))return;
-        var path=Current.Publish(replace);Nav.SelectedIndex=0;RefreshLibrary();Status.Text="已发布，请在 RailwayDesk 数据包管理中启用："+path;
+        var path=Current.Publish(replace);Nav.SelectedIndex=0;RefreshLibrary();Status.Text="已在本机发布，可在铁道图志网页版中导入："+path;
     });
     async void StartGtfs(){
         if(busy)return;busy=true;Shell.IsEnabled=false;string? tmp=null;

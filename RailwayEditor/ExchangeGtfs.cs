@@ -134,7 +134,7 @@ internal static partial class Exchange
             add.Add(code,name,pinyin.GetValueOrDefault(code,""),UnknownRegion);
         }
     }
-    sealed record Registry(Dictionary<string,string[]> regions,string[][] stations);
+    sealed record Registry(Dictionary<string,string[]> regions,string[][] stations,string[][] formerNames);
     static void EnrichGeography(SqliteConnection db,SqliteTransaction tx,bool complete)
     {
         using var stream=typeof(Exchange).Assembly.GetManifestResourceStream("RailwayAtlas.registry.json")!;
@@ -148,6 +148,9 @@ internal static partial class Exchange
             region.Add(province);foreach(var name in cities)city.Add(province,name);
         }
         foreach(var row in source.stations)update.Add(row);
+        // A historical name is only valid for that exact code/name pair in the selected feed.
+        using var former=new Writer(db,tx,"update station set py=$2,short=$3,province=$4,city=$5 where code=$0 and name=$1",6);
+        foreach(var row in source.formerNames)former.Add(row);
         Run(db,"delete from admin_city where province='未提供区划' and not exists(select 1 from station where province='未提供区划');delete from admin_province where province='未提供区划' and not exists(select 1 from admin_city where province='未提供区划');update meta set description=description||' RailwayAtlas 站表补充拼音与行政区划。'");
     }
     internal static void BuildSnapshot(SqliteConnection db,string zip,string date,string tag,string digest)
@@ -156,11 +159,15 @@ internal static partial class Exchange
         if(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream))!=digest.ToUpperInvariant())throw new InvalidDataException("上游快照校验失败");
         stream.Position=0;
         using var archive=new ZipArchive(stream,ZipArchiveMode.Read);
-        var count=ConvertFeed(db,archive,Calendar(archive)[date],date,"GitHub "+tag,true);
+        var version=Feed(archive,"feed_info.txt","feed_version").Single().Fields[0];
+        if(!DateOnly.TryParseExact(version,"yyyyMMdd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var cutoff) ||
+            !tag.StartsWith($"gtfs-{version}-",StringComparison.Ordinal))
+            throw new InvalidDataException("上游 feed_version 日期与发布标签不一致");
+        var count=ConvertFeed(db,archive,Calendar(archive)[date],date,"GitHub "+tag,cutoff);
         if(count==0 || Store.Value(db,"select count(*) from station where province='未提供区划'")!="0")
             throw new InvalidDataException("内置运行图与预期不符");
     }
-    static int ConvertFeed(SqliteConnection db,ZipArchive archive,HashSet<string> active,string date,string origin,bool complete=false)
+    static int ConvertFeed(SqliteConnection db,ZipArchive archive,HashSet<string> active,string date,string origin,DateOnly? snapshotDate=null)
     {
         if(Store.Value(db,"select count(*) from trip")!="0" || Store.Value(db,"select count(*) from stop")!="0")
             throw new InvalidOperationException("仅允许将 GTFS 转入独立的空车次工作副本。");
@@ -191,8 +198,10 @@ internal static partial class Exchange
         using var meta=new Writer(db,tx,"update meta set title=$0,author=$1,version=$2,description=$3,date=$4",5);
         var github=origin.StartsWith("GitHub ");
         string credit=github ? $"中国铁路时刻表 GTFS · {Repo} · https://github.com/{Repo}/releases · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · 已按日期筛选、映射站码、处理跨日与换号、去重并转为 SQLite。非上游原版。许可及免责：https://github.com/{Repo}/blob/main/LICENSE" : "本地 ZIP 转换；分享前请补充数据来源、许可和改动说明。";
+        if(snapshotDate is DateOnly cutoff)
+            credit=$"数据截止 {cutoff.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)}（上游快照版本日），列车始发日 {date}。"+credit;
         meta.Add("中国铁路 GTFS · "+date,github?"wensimehrp (Jeremy Gao)":"本地导入",origin,credit+" 不含坐标。",date);
-        EnrichGeography(db,tx,complete);
+        EnrichGeography(db,tx,snapshotDate.HasValue);
         using var trip=new Writer(db,tx,"insert into trip(id,numbers,kind) values($0,$1,$2)",3);
         using var stop=new Writer(db,tx,"insert into stop(id,seq,code,arr,dep,number) values($0,$1,$2,$3,$4,$5)",6);
         var byNumber=new Dictionary<string,List<Call[]>>(); var used=new HashSet<string>();

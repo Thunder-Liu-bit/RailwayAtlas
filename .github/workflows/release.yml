@@ -1,9 +1,9 @@
-name: Build Windows release draft
+name: Build Editor and timetable release draft
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing draft tag (e.g. v0.1.0)
+        description: Empty draft tag matching the Editor version (e.g. v0.2.0)
         required: true
       commit:
         description: Full source commit of the draft
@@ -35,10 +35,11 @@ jobs:
         shell: pwsh
         run: |
           foreach ($ext in 'zip','tar.gz') {
-            $dir = New-Item -Type Directory "$env:RUNNER_TEMP/test-$ext"
-            python -c "import shutil,sys; shutil.unpack_archive(sys.argv[1],sys.argv[2])" "publish/release/RailwayAtlas-Portable-x64.$ext" $dir.FullName
+            $dir = New-Item -ItemType Directory "$env:RUNNER_TEMP/test-$ext"
+            python -c "import shutil,sys; shutil.unpack_archive(sys.argv[1],sys.argv[2])" "publish/release/RailwayEditor-Portable-x64.$ext" $dir.FullName
             if ($LASTEXITCODE) { throw 'Extraction failed' }
             $files = Get-ChildItem $dir -Recurse -File
+            if ($files.Name -like 'RailwayDesk*') { throw 'Unexpected legacy Desk files' }
             $latest = Import-PowerShellDataFile ./installer/latest.psd1
             if ((($files | Where-Object Extension -eq '.db').Name | Sort-Object) -join ',' -ne "RailwayData-20261224.db,RailwayData-$($latest.Date).db") { throw 'Unexpected database' }
             foreach ($db in ($files | Where-Object Extension -eq '.db')) {
@@ -47,11 +48,10 @@ jobs:
             $hashes = $files | ForEach-Object { $_.FullName.Substring($dir.FullName.Length) + (Get-FileHash $_.FullName).Hash }
             if ($ext -eq 'zip') { $reference = $hashes } elseif (Compare-Object $reference $hashes) { throw 'Portable content differs' }
           }
-          foreach ($app in 'Desk','Editor') {
-            $p = Start-Process "$dir/RailwayAtlas/Railway$app.exe" -ArgumentList "--test $env:RUNNER_TEMP/$app.log" -Wait -PassThru
-            Get-Content "$env:RUNNER_TEMP/$app.log"
-            if ($p.ExitCode) { throw "$app tests failed" }
-          }
+          $log = "$env:RUNNER_TEMP/Editor.log"
+          $p = Start-Process "$dir/RailwayEditor/RailwayEditor.exe" -ArgumentList "--test `"$log`"" -WindowStyle Hidden -Wait -PassThru
+          Get-Content $log -Encoding utf8
+          if ($p.ExitCode -or (Get-Content $log -Tail 1) -ne 'OK') { throw 'Editor tests failed' }
       - name: Upload to matching draft only
         shell: pwsh
         env:
@@ -61,16 +61,16 @@ jobs:
           DRAFT_ID: ${{ inputs.draft_id }}
         run: |
           if ($env:DRAFT_ID -notmatch '^[0-9]+$') { throw 'Invalid release ID' }
+          $version = ([xml](Get-Content RailwayEditor/RailwayEditor.csproj -Raw)).Project.PropertyGroup.Version
+          if ($env:TAG -cne "v$version") { throw 'Tag and Editor version differ' }
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN" }
           $api = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases"
           $draft = Invoke-RestMethod "$api/$env:DRAFT_ID" -Headers $headers
           if (!$draft.draft -or $draft.tag_name -ne $env:TAG -or $draft.target_commitish -ne $env:SOURCE -or (git rev-parse HEAD) -ne $env:SOURCE) { throw 'Not the expected draft' }
-          $files = Get-ChildItem publish/release/Railway* -File
-          if ($files.Count -ne 6) { throw 'Unexpected package count' }
-          $files | ForEach-Object { (Get-FileHash $_).Hash.ToLower() + '  ' + $_.Name } | Set-Content publish/release/SHA256SUMS.txt -Encoding ascii
-          foreach ($file in Get-ChildItem publish/release -File) {
-            $previous = $draft.assets | Where-Object name -eq $file.Name
-            if ($previous) { Invoke-RestMethod "$api/assets/$($previous.id)" -Method Delete -Headers $headers }
+          if ($draft.assets.Count) { throw 'Draft already contains assets. Review them before continuing.' }
+          $files = Get-ChildItem publish/release -File | Sort-Object Name
+          if ($files.Count -ne 6 -or $files.Name -notcontains 'SHA256SUMS.txt') { throw 'Unexpected release files' }
+          foreach ($file in $files) {
             $url = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$env:DRAFT_ID/assets?name=$($file.Name)"
             $asset = Invoke-RestMethod $url -Method Post -Headers $headers -InFile $file.FullName -ContentType 'application/octet-stream'
             if ($asset.size -ne $file.Length -or $asset.digest -ne ('sha256:' + (Get-FileHash $file).Hash)) { throw 'Asset mismatch' }

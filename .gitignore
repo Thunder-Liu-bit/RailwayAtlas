@@ -23,6 +23,11 @@
 .idea/
 bin/
 obj/
+/RailwayWeb/node_modules/
+/RailwayWeb/dist/
+/RailwayWeb/test-results/
+/RailwayWeb/public/packs/
+/RailwayWeb/public/catalog.json
 /RailwayDesk/railway.ico
 /*项目计划书.md
 /*阶段成果小结.md

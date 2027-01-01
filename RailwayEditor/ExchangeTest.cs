@@ -54,7 +54,9 @@ internal static partial class Exchange
             using var fresh=Workshop.Create();var test=fresh.Db;
             BuildSnapshot(test,local,"20261224","gtfs-20261223-080106","f2d6a6d8cc21b6f8be412e4cd26d64f66d0386ea91b7f8b2409d354e170c171a");
             var count=Store.Value(test,"select count(*) from trip");
-            if(count!="10325" || Store.Value(test,"select lower(py) from station where code='BJP'")!="beijing" || Store.Value(test,"select count(*) from station")!="3890")throw new InvalidDataException("GTFS 站名拼音或站码合并异常");
+            if(count!="10325" || Store.Value(test,"select lower(py) from station where code='BJP'")!="beijing" ||
+                Store.Value(test,"select count(*) from station where code='FAS' and name='福安' and city='宁德市'")!="1" ||
+                Store.Value(test,"select count(*) from stop")!="98119")throw new InvalidDataException("GTFS 旧站名、拼音或停站异常");
             if(Store.Value(test,"select city from station where code='ECW'")!="凉山彝族自治州" || Store.Value(test,"select city from station where code='SCT'")!="丹东市")throw new InvalidDataException("区划异常");
             report("独立站表：西昌、石城、北京正确");
             report($"真实 GTFS 20261224：{count} 趟，{Store.Value(test,"select count(*) from stop")} 条停站");

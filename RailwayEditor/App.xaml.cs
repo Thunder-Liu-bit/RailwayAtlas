@@ -54,6 +54,18 @@ public partial class App : Application
         Pass("工坊窗口和数据包列表初始化");
         List<string> files=[];
         try {
+            var packs=Path.Combine(AppContext.BaseDirectory,"data");
+            if(Directory.Exists(packs))foreach(var file in Directory.EnumerateFiles(packs,"RailwayData-????????.db")) {
+                using var pack=Store.Open(file);
+                Store.RequireValid(pack);
+                var date=Store.Value(pack,"select date from meta");
+                Assert(Path.GetFileName(file)==$"RailwayData-{date}.db","运行图日期不符");
+                using var draft=Workshop.Create(file);
+                Store.RequireValid(draft.Db);
+                var trips=Store.Value(pack,"select count(*) from trip");
+                Assert(trips!="0" && Store.Value(draft.Db,"select count(*) from trip")==trips,"运行图副本车次数不符");
+                Pass($"{date} 内置包只读校验及创建工作副本：{trips} 趟");
+            }
             foreach(var (name,count) in new[]{("20261224","10926"),("20261228","11705")}) {
                 var path=Path.Combine(Store.Root,"data",name+".db");
                 if(!File.Exists(path)){Pass("未附本地快照，跳过："+name);continue;}

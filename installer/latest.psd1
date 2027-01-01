@@ -1,5 +1,5 @@
 @{
-    Tag = 'gtfs-20261223-080106'
-    Date = '20261228'
-    Sha256 = 'f2d6a6d8cc21b6f8be412e4cd26d64f66d0386ea91b7f8b2409d354e170c171a'
+    Tag = 'gtfs-20270101-094007'
+    Date = '20270101'
+    Sha256 = 'aa17d59c01b0c2f6d1ebcfc4ee973d5db328c6f4788a0c8294b152f0d7c73e46'
 }
